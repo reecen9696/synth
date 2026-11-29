@@ -598,3 +598,55 @@ function wav(buf){ const ch=buf.numberOfChannels, sr=buf.sampleRate, n=buf.lengt
 48. io-808 coverage — https://www.musicradar.com/news/tech/io-808-could-be-the-best-browser-based-drum-machine-yet-641236
 49. Arrangement: https://beatkitchen.io/guides/electronic-music/06-arrangement-and-energy/ ; https://musicradar.com/news/song-arrangement-template-explained ; https://www.elektronauts.com/t/simple-tips-in-techno-structure/151609
 50. Erica Synths HiHat manual (606 oscillator set) — https://www.ericasynths.lv/media/HIHAT_MANUAL_1.pdf
+---
+
+## 9. Review, November 2026
+
+Each voice was rendered offline in Chrome (OfflineAudioContext, two bars, scene "150") and measured.
+
+| Finding | Before | After |
+|---|---|---|
+| Kick fundamental against the bass note (E1, 41.2 Hz) | 52 Hz, four semitones sharp | 41.2 Hz, same note |
+| Stereo (side) energy under 150 Hz with rumble on, relative to mid | -5 dB | none (mono impulse) |
+| Closed hat peak | -17 dBFS | -10 dBFS, accented 0.75 / 0.5 / 1 / 0.5 |
+| Energy above 2 kHz relative to the whole mix | -26 dB | -21 dB |
+| Hats | six new oscillators per hit, all starting in phase, every hit identical | six free-running oscillators, gated |
+| Timer | main thread, throttled in background tabs | worker |
+
+Why:
+- Kick tuned to the key, and the kick built as click + body + tail: [51][52][53].
+- Rumble: reverb on the kick, lowpassed, summed to mono, ducked by the kick: [54][55].
+- Song form: 8-bar blocks, one change per block, kick out for the break, riser and roll into the drop, fills on the last beats before a phrase line: [56][57][49].
+- The DynamicsCompressorNode adds makeup gain by itself, so every quiet voice comes up about 5 dB before the master clipper. Voice levels are set with that in mind.
+
+Not done yet: bass that follows notes, 303 square wave, per-step velocity and probability, toms and congas, WAV export through OfflineAudioContext, filter automation on breaks.
+
+51. MusicRadar, synth kick tuning — https://musicradar.com/tuition/tech/how-to-synthesize-a-kick-drum-in-nis-massive-639049
+52. Beat Kitchen, Drum Design from Scratch — https://beatkitchen.io/guides/electronic-music/02-drum-design/
+53. Perfect Circuit, Kick Drum Synthesis Techniques — https://perfectcircuit.com/signal/kick-drum-synthesis
+54. Gearnews, techno rumble — https://www.gearnews.com/?p=227102
+55. MusicRadar, rumbling techno kick in 10 steps — https://musicradar.com/how-to/rumbling-techno-kick
+56. Beat Kitchen, Arrangement and Energy Management — https://beatkitchen.io/guides/electronic-music/06-arrangement-and-energy/
+57. Audio-Haxor, Techno Arrangement Rules — https://menketechnologies.github.io/Audio-Haxor/TECHNO_ARRANGEMENT_RULES.md
+
+## 10. Open-source synths read for the frames version
+
+Commercial plugins (Diva, Serum, ABL3, the D16 set) were not decompiled. Two open-source projects were read instead.
+
+- **Open303** (Robin Schmidt, MIT) [58]. Defaults in `rosic_Open303.cpp`: slide 60 ms, normal filter-envelope decay 1000 ms, accent decay 200 ms, attack 3 ms, amp decay 1230 ms, accent smoother 15 ms, pre-filter highpass 44.5 Hz, post highpass 24.2 Hz, feedback highpass 150 Hz, saw and square wavetables. Cutoff = knob · 2^(scaler·(env − offset)) with offset about 0.3, so the filter rests below the knob. Amp = amp envelope + (0.45 + 4·accent)·filter envelope. Ported: octave-shaped envelope, below-knob rest, smoothed accent, amp following the filter, square wave. Not ported: the diode-ladder filter itself (needs an AudioWorklet).
+- **The Endless Acid Banger** (David Whiting, CC BY 4.0) [59]. `pattern.ts`: note chance per step 0.6 on the beat, 0.5 on every third step, 0.3 on even steps, 0.1 elsewhere; accent 0.3; glide 0.1; note sets weighted to the root and its octaves. Ported into the dice for the acid row.
+
+58. Open303 — https://github.com/maddanio/open303
+59. The Endless Acid Banger — https://github.com/vitling/acid-banger
+
+## 11. Drum models read for the thinner-beats version
+
+No commercial drum machine or plugin was decompiled and no samples were taken.
+
+- **Mutable Instruments Plaits** (Emilie Gillet, MIT) [60], `plaits/dsp/drums`. 909-style bass drum: pitch envelope up to 4.5x with an 8-40 ms decay, body held for 1 ms then a 20-640 ms decay, a "transistor VCA" y = 3s/(2+|s|) on an offset signal (lopsided clipping), a click made of a filtered step plus filtered noise with a 5 ms decay. Hi-hat: six squares, or three ring-mod pairs (square 200 x saw 7530, 510 x 8075, 730 x 10500 Hz), a bandpass with Q 3-6, a two-stage envelope (fast to half, then slow). Ported: the lopsided kick clip, the ring-mod metal for open hat, ride and crash, the two-stage ride envelope.
+- **io-808** (Vincent Riemer, MIT) [8]: already the source for the rim, clap and cymbal band numbers.
+- **andremichelle/tr-909**: AGPL, so nothing was copied from it.
+- Beats: kick on every beat, open hat on every off-beat, clap on 2 and 4 [61]; a 909 ride on the same steps as the kick [23]. Frames now hold five sounds at most.
+
+60. Mutable Instruments eurorack sources — https://github.com/pichenettes/eurorack
+61. MusicRadar, six four-to-the-floor grooves — https://www.musicradar.com/how-to/how-to-program-6-different-four-to-the-floor-grooves

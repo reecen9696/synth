@@ -10,30 +10,38 @@ Open `index.html` in a browser, or serve the folder:
 
 ## Use
 
-- Pick a scene at the top. Each one is a techno style with its own tempo, swing, key, sound and colours: 150, detroit, berlin, minimal, dub, acid, hard, industrial, hypnotic, electro, ambient.
-- Click the graph to add a note, click it again to remove. Drag a note to move it, drag across steps to paint. Shift-click accent, Alt-click slide.
-- Keyboard: `a s d f g h j k` are the 8 scale notes. Hold several for a chord. ← → move the step (the caret under the acid row), Backspace clears it.
-- Synth: the acid row can be a 303, pluck, dub chord, rave stab, supersaw, hoover, reese, organ or FM bell. Dub chord and rave stab play a whole chord from one note. On held synths (supersaw, hoover, reese, organ) a slide ties the note into the next step.
-- Pick a voice to see its formula and sliders.
-- Tracks: audio clips you cut yourself, shown as boxes under the play bar with their name and length. Click a box to play it once (on the next beat if the song is running); double-click to loop it, shown by a border. Looping tracks start with the song and restart on bar lines. Filter (left lowpass, right highpass), level and match beat apply to all of them. Press `cut & arrange →` to open `editor.html`: eight slots, each one a track. Load files, cut them into pieces on a zoomable waveform (drag the markers, or put the cursor somewhere and press `[`, `]` or `S` to split), drag pieces into order, name the slot. Every change is saved. A file at `tracks/default.mp3` loads on start, and files named in `tracks/list.json` (`[{"file": "x.mp3", "name": "shown name"}]`) show up in the editor; that folder is not in the repo.
-- Space plays and stops.
+- Top left: play, then the two styles (150 and slipping). The other ten styles are still in the file; add a name to `KEEP` to show one.
+- Each row of the graph is one sound. Left of the row: an icon and a dot. Click the icon to see that sound's knobs, click the dot to switch the sound on or off.
+- Click a row to add a hit, click a hit to remove it, drag across to paint. On the acid row, higher up is a higher note; drag a note to move it, shift-click for louder, alt-click to slide.
+- Knobs: drag up or right to turn up (shift for small steps), scroll, or arrow keys. Double-click goes back to the starting value. Hover for what the knob does.
+- Presets sit to the right of the knobs. For acid there is also a synth (303, pluck, dub chord, rave stab, supersaw, hoover, reese, organ, FM bell) and a tune.
+- Frames (the strip at the top): up to five variations of the beat that play left to right, then start again. A frame is its own pattern, its own set of sounds that are on, and a length. Click a frame to open it, drag it to reorder, drag its right edge to set 1, 2, 4, 8 or 16 bars. `+` adds a copy of the open frame, `×` removes it. The dots on the left switch sounds on or off for the open frame only. `repeat this frame` stops it moving on. Between two different frames of 4 bars or more: a riser and snare roll before the kick returns, a crash on the drop, a crash and boom when the kick leaves, a dropped kick on the last beat otherwise.
+- `roll the dice` writes a new random pattern for the selected sound in the open frame.
+- Keyboard: space plays and stops. `a s d f g h j k` write the 8 scale notes to the acid row (hold several for a chord), ← → move the step, Backspace clears it.
+- Tracks: audio clips you cut yourself, shown as boxes at the bottom. Click a box to play it once, double-click to loop it. `cut & arrange →` opens `editor.html`. A file at `tracks/default.mp3` loads on start, and files named in `tracks/list.json` show up in the editor.
+- Tempo and swing are fixed per style. The formula line is hidden (`<div id="formula" hidden>`); remove `hidden` to show it again.
 
 ## Code map (all in index.html)
 
-- `DEF`: parameters and ranges per voice
-- `SCENES`: style, tempo, swing, root note, mode, colours, sound settings and pattern
+- `DEF`: parameters and ranges per voice · `TIP`: what each knob does · `ICON`: one solid shape per voice · `knob`: the knob control
+- `EVERY`: all twelve styles (tempo, swing, root note, mode, colours, sound settings) · `KEEP`: the ones shown · `SCENES`: the result
 - `initAudio`: master bus, sidechain duck, delay, reverb, rumble chain, acid voice
-- `kick` `bass` `clap` `hat` `acid` `polyNote`: one function per voice
-- `tick`: lookahead scheduler (25 ms timer, 100 ms window on the audio clock) with swing
+- `kick` `bass` `clap` `rim` `hat` `ride` `acid` `polyNote`: one function per voice
+- `snare` `roll` `riser` `crash`: fills, placed by `frameBar` on the line between two frames
+- `BASE` `FRAMES`: the default beats · `frameUI` and the block after it: the frames strip
+- `tick`: lookahead scheduler (25 ms timer in a worker, so background tabs keep time, 100 ms window on the audio clock) with swing
 - `draw`: canvas graph and playhead
 - `FORM`: formula text per voice
 
 ## The maths
 
-- Kick: `y = tanh(k·sin 2π∫f dt)·e^(−5t/d)`, with the pitch dropping fast from 6× to its base frequency.
-- Hats: six square waves at the TR-808 frequencies 205.3, 304.4, 369.6, 522.7, 540 and 800 Hz, bandpassed at the tone and at 3.44 kHz. A closed hat cuts off a ringing open hat.
+- Kick: `y = clip_k(sin 2π∫f dt)·e^(−5t/d)`, where the clip is `3s/(2+|s|)` on an off-centre signal (top clipped harder than the bottom), with the pitch dropping fast from 6× to its base frequency, plus a 12 ms click of highpassed noise. The base frequency is the scene's root note folded into 40-80 Hz (the fifth when the root lands above 62 Hz). The rumble reverb is mono.
+- Hats: six square waves at the TR-808 frequencies 205.3, 304.4, 369.6, 522.7, 540 and 800 Hz, bandpassed at the tone and at 3.44 kHz. The squares run all the time, as in the circuit, and each hit opens a gate on them. A closed hat cuts off a ringing open hat. Hats inside a beat play at 0.75, 0.5, 1, 0.5 (scaled by the accent slider). The ride is the same metal in two bands, the crash is the metal plus noise above 4.5 kHz.
+- Kick distortion, the open hat / ride / crash metal (three square x saw ring-mod pairs) and the two-stage ride envelope follow the drum models in Mutable Instruments Plaits (Emilie Gillet, MIT).
+- Rim: the 808 rimshot, a 480 Hz triangle and a 1750 Hz sine overdriven for 20 ms.
 - Clap: four noise bursts 11 ms apart plus a tail, through a 1.1 kHz bandpass, as in the 909 circuit.
-- Acid: a saw through a 24 dB resonant lowpass, with `c(t) = cutoff + env·e^(−3t/d)`. Accents force a 0.2 s filter decay and stack. Slide is a 60 ms glide, as on a TB-303.
+- Acid: a saw through a 24 dB resonant lowpass, with `c(t) = cutoff + env·e^(−3t/d)`. Accents force a 0.2 s filter decay and stack. Slide is a 60 ms glide, as on a TB-303. The envelope shape follows Open303 (Robin Schmidt, MIT): the cutoff moves in octaves and settles below the knob, an accent adds a second push through a 15 ms smoother, and loudness follows the filter envelope a little. `303 square` is the same voice with a square wave.
+- Dice: where acid notes fall follows The Endless Acid Banger (David Whiting, CC BY 4.0).
 - Synths (`SYN`, `polyNote`): supersaw uses the JP-8000 detune offsets from Szabo's analysis, the FM bell is Chowning's two-operator recipe, the hoover is the Alpha Juno "What the?" (three octaves of detuned saws gliding up an octave into the note, through chorus), the dub chord is a parallel minor 7th into the dotted-eighth echo, the reese is two saws 50 cents apart over a sine sub, and the organ is four sine drawbars with a key click.
 - Notes: `f = 440·2^((n−69)/12)`. Swing delays every second 16th by `(swing − 50%)·2·step`.
 
