@@ -415,14 +415,16 @@ function bass(t){
   chain(o,f,g,sh,F('lowpass',1800,.5),G(p.level*.6),N.duck);for(const x of [o,sb]){x.start(t);x.stop(t+p.decay*2+.1)}
 }
 function clap(t){
-  // four hands about 11 ms apart, then the tail, through a 1.1 kHz bandpass (909 circuit)
-  const p=P.clap,s=noiseSrc(t,p.decay+.3),g=G(0),lv=G(p.level*2.6);   // the bandpass throws most of the noise away, so boost what is left
+  // four hands at uneven gaps (even gaps ring like a tube), then the tail. Three layers of one noise:
+  // a wide band at the tone for the body, everything above 2x the tone for the crack, a little at 0.45x for weight
+  const p=P.clap,s=noiseSrc(t,p.decay+.3),g=G(0),lv=G(p.level*1.75);
   g.gain.setValueAtTime(0,t);
-  for(let k=0;k<4;k++){g.gain.setValueAtTime(k<3?1:.85,t+k*.011);g.gain.linearRampToValueAtTime(.02,t+k*.011+.006)}   // each hand is a 6 ms spike
-  g.gain.setValueAtTime(.6,t+.034);g.gain.setTargetAtTime(0,t+.034,p.decay/10);                                   // short tail
-  chain(s,F('highpass',700),F('bandpass',p.tone,2),g,lv,N.master);
-  const sn=F('bandpass',p.tone*2.6,1.2);s.connect(sn);chain(sn,G(.8),g);   // a second, higher band adds the snap
-  const v=G(.22);lv.connect(v);v.connect(N.vSend);const dl=G(.12);lv.connect(dl);dl.connect(N.dSend);
+  [0,.008,.019,.031].forEach((d,k)=>{g.gain.setValueAtTime(k<3?1:.9,t+d);g.gain.linearRampToValueAtTime(.03,t+d+.005)});   // each hand is a 5 ms spike
+  g.gain.setValueAtTime(.7,t+.037);g.gain.setTargetAtTime(0,t+.037,p.decay/10);                                         // short tail
+  chain(s,F('highpass',350,.5),F('bandpass',p.tone,.7),g,lv,N.master);
+  chain(s,F('highpass',p.tone*2,.5),G(.9),g);
+  chain(s,F('bandpass',p.tone*.45,.8),G(.35),g);
+  const v=G(.12);lv.connect(v);v.connect(N.vSend);const dl=G(.08);lv.connect(dl);dl.connect(N.dSend);
 }
 const muffleHz=m=>16000*Math.pow(.25,m==null?.4:m);   // muffle knob: lowpass at 16000 · 0.25^m Hz (0 = open at 16 kHz, 1 = dull at 4 kHz)
 const muffle=m=>{const a=F('lowpass',muffleHz(m),.6),b=F('lowpass',muffleHz(m),.6);a.connect(b);return [a,b]};   // two in a row: 24 dB per octave
