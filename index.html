@@ -56,10 +56,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-a
 .fr{position:relative;min-width:76px;max-width:340px;border:1.5px solid transparent;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent);padding:7px 16px 9px 10px;cursor:grab;opacity:.65;overflow:hidden;font-size:14px;line-height:1.25}
 .fr:hover{opacity:.9}
 .fr.cur{opacity:1;border-color:var(--ink)}
+.fr.loop{box-shadow:0 0 0 2.5px var(--bg),0 0 0 4px var(--ink)}   /* looping: a second border */
 .fr svg{width:100%;height:24px;fill:var(--ink);display:block;margin-bottom:5px}
 .fr .nm{font-style:italic;white-space:nowrap;display:block}
 .fr .len{font-size:12px;opacity:.65;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fr .grip{position:absolute;right:0;top:0;bottom:0;width:14px;cursor:ew-resize}
+.fr .grip{position:absolute;right:0;top:0;bottom:0;width:18px;cursor:ew-resize}
 .fr .grip::after{content:"";position:absolute;right:5px;top:32%;bottom:32%;width:3px;border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink);opacity:.5}
 .fr i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--dot)}
 .fr .rm{position:absolute;bottom:3px;right:16px;padding:0 4px;font-size:17px;line-height:18px}
@@ -135,7 +136,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
     <button id="play" aria-label="Play" title="play or stop (space)"><i></i></button>
     <div id="scenes" role="group" aria-label="Style"></div>
     <span class="sp"></span>
-    <button id="loop" aria-pressed="false" title="keep repeating the open frame instead of moving on to the next one">repeat this frame</button>
     <button id="reset" title="forget your changes and go back to the starting patterns and sounds">reset</button>
     <div id="formula" hidden></div>
   </header>
@@ -962,7 +962,7 @@ function load(){
     }
     if(d.v!==3)return 0;
     loopOne=!!d.loopOne;
-    const ok=f=>f&&f.pat&&LENS.includes(f.bars)&&TABS.every(v=>Array.isArray(f.pat[v])&&f.pat[v].length===16);
+    const ok=f=>f&&f.pat&&f.bars>=1&&f.bars<=16&&f.bars===Math.round(f.bars)&&TABS.every(v=>Array.isArray(f.pat[v])&&f.pat[v].length===16);
     for(const x of d.scenes||[]){const s=SCENES.find(s=>s.name===x.name);if(!s)continue;
       for(const v of TABS)if(x.P&&x.P[v])Object.assign(s.P[v],x.P[v]);
       const F=d.beats===2?(x.frames||[]).filter(ok).slice(0,MAXF):[];   // frames saved before the beats were thinned out are not loaded
@@ -987,14 +987,14 @@ for(const el of $('side').children){const v=el.dataset.v;
   }}
 /* ---------- frames strip ----------
    click a frame: open it (and, while playing, jump to it on the next bar line) · drag it: reorder
-   drag its right edge: 1, 2, 4, 8 or 16 bars · +: a copy of the open frame · ×: remove */
+   double-click: loop that frame · drag its right edge: 1 to 16 bars · +: a copy of the open frame · ×: remove */
 const frameName=f=>{const n=TABS.filter(v=>f.on[v]).length;return !(f.on.kick&&f.pat.kick.some(Boolean))?'break':n>=5?'peak':n<=2?'intro':'groove'};
 // a tiny picture of the frame: one row per sound that is on, one mark per hit
 function thumb(f){let d='';ROWS.forEach((v,r)=>{if(f.on[v])f.pat[v].forEach((x,i)=>{if(x)d+=`M${i*4} ${r*3}h3v2h-3z`})});
   return `<svg viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`}
 function frameUI(){
-  const F=scene.frames;$('loop').setAttribute('aria-pressed',loopOne);
-  $('frames').innerHTML=F.map((f,i)=>`<div class="fr${i===scene.cur?' cur':''}${playing&&i===shownBar?' now':''}" data-i="${i}" style="flex:${f.bars} 1 ${70+f.bars*11}px" title="click to open · drag to reorder · drag the right edge to make it longer or shorter">${thumb(f)}<span class="nm">${i+1} · ${frameName(f)}</span><span class="len">${f.bars} bar${f.bars>1?'s':''}</span>${F.length>1&&i===scene.cur?`<button class="rm" data-rm="${i}" title="remove this frame" aria-label="Remove frame ${i+1}">×</button>`:''}<b class="grip"></b><i></i></div>`).join('')
+  const F=scene.frames;
+  $('frames').innerHTML=F.map((f,i)=>`<div class="fr${i===scene.cur?' cur':''}${loopOne&&i===scene.cur?' loop':''}${playing&&i===shownBar?' now':''}" data-i="${i}" style="flex:${f.bars} 1 ${70+f.bars*11}px" title="click: play once, then move on · double-click: loop · drag: reorder · drag the right edge: longer or shorter">${thumb(f)}<span class="nm">${i+1} · ${frameName(f)}${loopOne&&i===scene.cur?' ↻':''}</span>${F.length>1&&i===scene.cur?`<button class="rm" data-rm="${i}" title="remove this frame" aria-label="Remove frame ${i+1}">×</button>`:''}<b class="grip"></b><i></i></div>`).join('')
     +(F.length<MAXF?`<button id="addf" title="add a frame: a copy of the open one, ready to change" aria-label="Add a frame">+</button>`:'');
 }
 // keep "open" and "playing" pointing at the same frames after the list changes
@@ -1006,17 +1006,19 @@ function reframe(change){const F=scene.frames,c=F[scene.cur],pl=F[bar];change(F)
     if(add){const i=scene.cur,copy=JSON.parse(JSON.stringify(scene.frames[i]));reframe(F=>F.splice(i+1,0,copy));setFrame(i+1);if(playing)nextBar=i+1;sideUI();frameUI()}
     else if(rm){const i=+rm.dataset.rm;reframe(F=>F.splice(i,1));setFrame(Math.min(i,scene.frames.length-1));sideUI();frameUI()}};
   box.onpointerdown=e=>{const el=e.target.closest('.fr');if(!el||e.target.closest('button'))return;const i=+el.dataset.i;
-    box.setPointerCapture(e.pointerId);fd={i,x:e.clientX,len:!!e.target.closest('.grip'),k:LENS.indexOf(scene.frames[i].bars),moved:false};e.preventDefault()};
+    box.setPointerCapture(e.pointerId);fd={i,x:e.clientX,len:!!e.target.closest('.grip'),k:scene.frames[i].bars,moved:false};e.preventDefault()};
   box.onpointermove=e=>{if(!fd)return;const dx=e.clientX-fd.x,F=scene.frames;
-    if(fd.len){const k=Math.max(0,Math.min(LENS.length-1,fd.k+Math.round(dx/30)));if(F[fd.i].bars!==LENS[k]){F[fd.i].bars=LENS[k];fd.moved=true;if(fd.i===bar)sub=Math.min(sub,LENS[k]-1);frameUI()}return}
+    if(fd.len){const k=Math.max(1,Math.min(16,fd.k+Math.round(dx/20)));if(Math.abs(dx)>4)fd.moved=true;if(F[fd.i].bars!==k){F[fd.i].bars=k;if(fd.i===bar)sub=Math.min(sub,k-1);frameUI()}return}
     if(Math.abs(dx)<8&&!fd.moved)return;fd.moved=true;box.style.cursor='grabbing';
     const hit=document.elementFromPoint(e.clientX,e.clientY),el=hit&&hit.closest('.fr');if(!el)return;
     const j=+el.dataset.i,r=el.getBoundingClientRect(),mid=r.left+r.width/2;
     if(j!==fd.i&&(j>fd.i?e.clientX>mid:e.clientX<mid)){const i=fd.i;fd.i=j;reframe(F=>F.splice(j,0,F.splice(i,1)[0]))}};
   box.onpointerup=box.onpointercancel=()=>{const d=fd;fd=null;box.style.cursor='';if(!d)return;
-    if(!d.moved){setFrame(d.i);if(playing)nextBar=d.i;sideUI()}frameUI()};
+    if(!d.moved&&!d.len){const now=performance.now(),dbl=lastUp&&lastUp.i===d.i&&now-lastUp.t<350;
+      if(dbl)loopOne=!lastUp.was;else{lastUp={i:d.i,t:now,was:loopOne&&scene.cur===d.i};loopOne=false}
+      setFrame(d.i);if(playing&&bar!==d.i)nextBar=d.i;sideUI()}frameUI()};
+  let lastUp=null;
 }
-$('loop').onclick=()=>{loopOne=!loopOne;frameUI()};
 /* keyboard: a s d f g h j k are the 8 scale notes. Hold several for a chord.
    They write to the step under the caret; ← → move it, backspace clears it. */
 const held=new Set();
