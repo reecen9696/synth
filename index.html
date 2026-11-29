@@ -415,11 +415,11 @@ function clap(t){
   // four hands about 11 ms apart, then the tail, through a 1.1 kHz bandpass (909 circuit)
   const p=P.clap,s=noiseSrc(t,p.decay+.3),g=G(0),lv=G(p.level*2.6);   // the bandpass throws most of the noise away, so boost what is left
   g.gain.setValueAtTime(0,t);
-  for(let k=0;k<4;k++){g.gain.setValueAtTime(k<3?1:.8,t+k*.011);g.gain.linearRampToValueAtTime(.05,t+k*.011+.009)}
-  g.gain.setValueAtTime(.75,t+.034);g.gain.setTargetAtTime(0,t+.034,p.decay/5);
-  chain(s,F('highpass',500),F('bandpass',p.tone,2),g,lv,N.master);
-  const sn=F('bandpass',p.tone*2.2,1.5);s.connect(sn);chain(sn,G(.3),g);   // a second, higher band adds the snap
-  const v=G(.5);lv.connect(v);v.connect(N.vSend);const dl=G(.12);lv.connect(dl);dl.connect(N.dSend);
+  for(let k=0;k<4;k++){g.gain.setValueAtTime(k<3?1:.85,t+k*.011);g.gain.linearRampToValueAtTime(.02,t+k*.011+.006)}   // each hand is a 6 ms spike
+  g.gain.setValueAtTime(.6,t+.034);g.gain.setTargetAtTime(0,t+.034,p.decay/10);                                   // short tail
+  chain(s,F('highpass',700),F('bandpass',p.tone,2),g,lv,N.master);
+  const sn=F('bandpass',p.tone*2.6,1.2);s.connect(sn);chain(sn,G(.8),g);   // a second, higher band adds the snap
+  const v=G(.22);lv.connect(v);v.connect(N.vSend);const dl=G(.12);lv.connect(dl);dl.connect(N.dSend);
 }
 function hat(t,p,open,vel=1){
   // six squares -> bandpass at tone and 3.44 kHz -> highpass; a closed hat chokes the open one
@@ -436,18 +436,18 @@ function hat(t,p,open,vel=1){
 // listen to the metal squares until this hit's noise has ended
 function tap(bus,n,srcs){srcs=srcs||[N.metal];for(const x of srcs)x.connect(bus);n.onended=()=>{for(const x of srcs)try{x.disconnect(bus)}catch(e){}}}
 function ride(t){
-  // same metal, two bands: a long one at the tone and a short bright ping above 9 kHz
-  const p=P.ride,bus=G(1),g=G(0),g2=G(0),lv=G(p.level*2.4);
-  chain(bus,F('bandpass',p.tone,1.4),g,lv,N.master);chain(bus,F('highpass',9000,.8),g2,lv);
+  // same metal, two bands: a long one below the tone and a short, quiet ping at 8 kHz. Everything above 9 kHz is rolled off
+  const p=P.ride,bus=G(1),g=G(0),g2=G(0),top=F('lowpass',9000,.5),lv=G(p.level*2.2);
+  chain(bus,F('bandpass',p.tone*.75,.9),g,top,lv,N.master);chain(bus,F('bandpass',8000,.8),g2,top);
   // two-stage envelope as in Plaits: a quick drop to half (the stick), then the long ring
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.001);g.gain.setTargetAtTime(.45,t+.001,.012);g.gain.setTargetAtTime(0,t+.04,p.decay/3.5);
-  g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.9,t+.001);g2.gain.setTargetAtTime(0,t+.001,p.decay/12);
+  g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.3,t+.002);g2.gain.setTargetAtTime(0,t+.002,p.decay/12);
   const v=G(.15);lv.connect(v);v.connect(N.vSend);
   const n=noiseSrc(t,p.decay*1.5+.1),ng=G(.08);n.connect(ng);ng.connect(bus);tap(bus,n,[N.metal2]);
 }
 function rim(t){
   // 808 rimshot: two tones (480 and 1750 Hz) overdriven for 20 ms
-  const p=P.rim,g=G(0),sh=ac.createWaveShaper(),lv=G(p.level*.55);sh.curve=curve(3);
+  const p=P.rim,g=G(0),sh=ac.createWaveShaper(),lv=G(p.level*.28);sh.curve=curve(3);
   for(const [m,a,w] of [[1,1,'triangle'],[3.646,.7,'sine']]){const o=osc(w,p.tone*m);chain(o,G(a),g);o.start(t);o.stop(t+p.decay+.05)}
   g.gain.setValueAtTime(1.7,t);g.gain.linearRampToValueAtTime(0,t+p.decay);
   chain(g,sh,F('highpass',300,.7),lv,N.master);
