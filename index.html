@@ -722,7 +722,9 @@ function draw(){
         const len=s.s&&SYN[P.acid.type]&&SYN[P.acid.type].hold?1:.62;
         for(const d of degs(s)){const y=ny(d);cx.moveTo(x,y);cx.lineTo(x+sw*len,y)}
         const y=ny(s.d);if(s.s&&nx&&i<15){cx.moveTo(x+sw*.62,y);cx.lineTo(x+sw,ny(nx.d))}else if(s.s){cx.moveTo(x+sw*.62,y);cx.lineTo(x+sw*.95,y)}
-        if(on){cx.stroke();cx.beginPath();cx.lineWidth=1.5;cx.arc(x+sw*.62+5,y,4,0,7);if(s.s)cx.fill();else{const a=cx.globalAlpha;cx.globalAlpha=a*.55;cx.stroke();cx.globalAlpha=a;cx.beginPath()}}
+        // the circle is the handle: solid under the pointer and while it is being dragged
+        const hot=(hover&&!drag&&hover.v===v&&hover.i===i&&hover.fx>TAIL)||(drag&&drag.mode==='move'&&drag.tail&&drag.v===v&&drag.at===i);
+        if(on){cx.stroke();cx.beginPath();cx.lineWidth=1.5;cx.arc(x+sw*.62+5,y,hot?6.5:4.5,0,7);if(s.s||hot)cx.fill();else{const a=cx.globalAlpha;cx.globalAlpha=a*.55;cx.stroke();cx.globalAlpha=a;cx.beginPath()}}
       }
       cx.stroke();
     }
@@ -923,7 +925,7 @@ function select(v){
   for(const d of DEF[v]){const tune=v==='kick'&&d[0]==='pitch';
     knob($('k-'+d[0]),{label:d[1],title:TIP[d[0]],min:d[2],max:d[3],def:tune?scene.kp:d[4],get:()=>P[v][d[0]],set:x=>{P[v][d[0]]=x;formula();applyParams()},
       show:x=>tune?noteName(x)+' · '+fmt(x)+' Hz':fmt(x)+(d[5]?' '+d[5]:'')})}
-  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, click the dot at the end of a note to slide it into the next one.'
+  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, grab the circle at the end of a note to drag it, click the circle to slide into the next note.'
     :`Click along the ${v} row to add a hit, click a hit to remove it. Turn a knob by dragging it up or down.`;
   formula();renderPresets();
 }
