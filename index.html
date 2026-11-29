@@ -179,8 +179,8 @@ const DEF={
   clap:[['tone','tone',600,3000,1100,'Hz'],['decay','length',.05,.6,.22,'s'],['level','volume',0,1,.5,'']],
   rim:[['tone','tone',300,900,480,'Hz'],['decay','length',.008,.08,.02,'s'],['level','volume',0,1,.45,'']],
   hat:[['tone','tone',5000,13000,8500,'Hz'],['decay','length',.015,.12,.045,'s'],['acc','groove',0,1,.6,''],['level','volume',0,1,.4,'']],
-  ride:[['tone','tone',4000,11000,7000,'Hz'],['decay','length',.15,1.5,.5,'s'],['level','volume',0,1,.3,'']],
-  open:[['tone','tone',5000,13000,8000,'Hz'],['decay','length',.1,.8,.3,'s'],['level','volume',0,1,.35,'']],
+  ride:[['tone','tone',4000,11000,7000,'Hz'],['decay','length',.15,1.5,.5,'s'],['muffle','muffle',0,1,.5,''],['level','volume',0,1,.3,'']],
+  open:[['tone','tone',5000,13000,8000,'Hz'],['decay','length',.1,.8,.3,'s'],['muffle','muffle',0,1,.4,''],['level','volume',0,1,.35,'']],
   acid:[['cut','brightness',100,2000,360,'Hz'],['res','squelch',.5,24,13,''],['env','sweep',0,5000,2400,'Hz'],['decay','length',.05,.8,.22,'s'],['level','volume',0,1,.5,'']]
 };
 /* Synths for the acid row. Numbers are saved, so the order here never changes; ORDER is what the page shows.
@@ -421,11 +421,14 @@ function clap(t){
   const sn=F('bandpass',p.tone*2.6,1.2);s.connect(sn);chain(sn,G(.8),g);   // a second, higher band adds the snap
   const v=G(.22);lv.connect(v);v.connect(N.vSend);const dl=G(.12);lv.connect(dl);dl.connect(N.dSend);
 }
+const muffleHz=m=>16000*Math.pow(.25,m==null?.4:m);   // muffle knob: lowpass at 16000 · 0.25^m Hz (0 = open at 16 kHz, 1 = dull at 4 kHz)
+const muffle=m=>{const a=F('lowpass',muffleHz(m),.6),b=F('lowpass',muffleHz(m),.6);a.connect(b);return [a,b]};   // two in a row: 24 dB per octave
 function hat(t,p,open,vel=1){
   // six squares -> bandpass at tone and 3.44 kHz -> highpass; a closed hat chokes the open one
   const bus=G(1),hi=F('bandpass',p.tone*.835,1.2),lo=F('bandpass',3440,1.5),sum=G(1),g=G(0),lv=G(p.level*vel*(open?1.5:2.2));
   bus.connect(hi);hi.connect(sum);bus.connect(lo);chain(lo,G(.25),sum);
-  chain(sum,F('highpass',Math.min(p.tone*.75,7500),.9),g,lv,N.master);
+  if(open){const [m0,m1]=muffle(p.muffle);chain(sum,F('highpass',Math.min(p.tone*.6,6000),.9),m0);chain(m1,g,lv,N.master)}
+  else chain(sum,F('highpass',Math.min(p.tone*.75,7500),.9),g,lv,N.master);
   if(!open&&N.openG){N.openG.gain.cancelScheduledValues(t);N.openG.gain.setTargetAtTime(0,t,.0015);N.openG=null}
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.0008);g.gain.setTargetAtTime(0,t+.0008,p.decay/5);
   if(open)N.openG=g;
@@ -436,9 +439,9 @@ function hat(t,p,open,vel=1){
 // listen to the metal squares until this hit's noise has ended
 function tap(bus,n,srcs){srcs=srcs||[N.metal];for(const x of srcs)x.connect(bus);n.onended=()=>{for(const x of srcs)try{x.disconnect(bus)}catch(e){}}}
 function ride(t){
-  // same metal, two bands: a long one below the tone and a short, quiet ping at 8 kHz. Everything above 9 kHz is rolled off
-  const p=P.ride,bus=G(1),g=G(0),g2=G(0),top=F('lowpass',9000,.5),lv=G(p.level*2.2);
-  chain(bus,F('bandpass',p.tone*.75,.9),g,top,lv,N.master);chain(bus,F('bandpass',8000,.8),g2,top);
+  // same metal, two bands: a long one below the tone and a short, quiet ping at 8 kHz. The muffle knob rolls off the top
+  const p=P.ride,bus=G(1),g=G(0),g2=G(0),[top,top1]=muffle(p.muffle),lv=G(p.level*2.2);
+  chain(bus,F('bandpass',p.tone*.75,.9),g,top);chain(top1,lv,N.master);chain(bus,F('bandpass',8000,.8),g2,top);
   // two-stage envelope as in Plaits: a quick drop to half (the stick), then the long ring
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.001);g.gain.setTargetAtTime(.45,t+.001,.012);g.gain.setTargetAtTime(0,t+.04,p.decay/3.5);
   g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.3,t+.002);g2.gain.setTargetAtTime(0,t+.002,p.decay/12);
@@ -716,6 +719,7 @@ function draw(){
         const len=s.s&&SYN[P.acid.type]&&SYN[P.acid.type].hold?1:.62;
         for(const d of degs(s)){const y=ny(d);cx.moveTo(x,y);cx.lineTo(x+sw*len,y)}
         const y=ny(s.d);if(s.s&&nx&&i<15){cx.moveTo(x+sw*.62,y);cx.lineTo(x+sw,ny(nx.d))}else if(s.s){cx.moveTo(x+sw*.62,y);cx.lineTo(x+sw*.95,y)}
+        if(on){cx.stroke();cx.beginPath();cx.lineWidth=1.5;cx.arc(x+sw*.62+5,y,4,0,7);if(s.s)cx.fill();else{const a=cx.globalAlpha;cx.globalAlpha=a*.55;cx.stroke();cx.globalAlpha=a;cx.beginPath()}}
       }
       cx.stroke();
     }
@@ -726,7 +730,7 @@ function draw(){
     const x=X(kc)+sw*.3,y=Y(BAND[kv][1])+9;cx.globalAlpha=.9;cx.beginPath();cx.moveTo(x,y-5);cx.lineTo(x-4,y+2);cx.lineTo(x+4,y+2);cx.fill();
   }
   // ghost: where a click would land
-  if(hover&&!drag){
+  if(hover&&!drag&&!(MEL(hover.v)&&pat[hover.v][hover.i]&&hover.fx>TAIL)){
     const {i,v,d}=hover,[b0,b1]=BAND[v],x=X(i)+sw*.3;
     const y=MEL(v)?noteY(v,d):v==='kick'||v==='bass'?Y(b1):(Y(b0)+Y(b1))/2;
     const has=MEL(v)?pat[v][i]&&degs(pat[v][i]).includes(d):pat[v][i];
@@ -758,12 +762,13 @@ function hit(e){
   for(const k in BAND){if(!ON[k])continue;const [b0,b1]=BAND[k],d=n<b0?b0-n:n>b1?n-b1:0;if(d<best){best=d;v=k}}
   if(!v)return null;
   const [b0,b1]=BAND[v],d=Math.max(0,Math.min(7,Math.round((b1-n)/(b1-b0)*7)));
-  return {i,v,d};
+  return {i,v,d,fx:(x-L)/((W-L-R)/16)-i};   // fx: how far across the step, 0 to 1
 }
 function preview(v,i){
   if(!ac||playing)return;const t=ac.currentTime+.01;ac.resume();PP=pat;
   ({kick,bass,clap,rim,ride,hat:t=>hat(t,P.hat,false),open:t=>hat(t,P.open,true),acid:t=>{acid(i,t,60/bpm/4);N.vca.gain.setTargetAtTime(0,t+.25,.012)}})[v](t);
 }
+const TAIL=.6;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
   const h=hit(e);if(!h)return;
@@ -776,6 +781,9 @@ cv.addEventListener('pointerdown',e=>{
     const s=pat[v][i];
     if(s&&(e.shiftKey||e.altKey)){if(e.shiftKey)s.a=!s.a;else s.s=!s.s;preview(v,i);return}
     if(s&&e.button===2){pat[v][i]=null;return}
+    // the end of a note (the last third of its step) is the handle for the line to the next note:
+    // click it to add or remove the slide, drag along to do the same to the notes that follow
+    if(s&&h.fx>TAIL){s.s=!s.s;preview(v,i);drag={mode:'slide',v,val:s.s,at:i};return}
     if(s){const snap=pat[v].slice();snap[i]=null;drag={mode:'move',v,at:i,d:s.d,moved:false,note:s,snap};return}
     pat[v][i]={d,a:e.shiftKey,s:e.altKey};preview(v,i);
     drag={mode:'paint',v,at:i};
@@ -788,8 +796,9 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   const h=hit(e);
   hover=drag?null:h;
-  cv.style.cursor=drag&&drag.mode==='move'?'grabbing':h&&MEL(h.v)&&pat[h.v][h.i]?'grab':'crosshair';
+  cv.style.cursor=drag&&drag.mode==='move'?'grabbing':drag&&drag.mode==='slide'?'pointer':h&&MEL(h.v)&&pat[h.v][h.i]?(h.fx>TAIL?'pointer':'grab'):'crosshair';
   if(!drag||!h)return;
+  if(drag.mode==='slide'){if(h.v===drag.v&&h.i!==drag.at){const s=pat[drag.v][h.i];if(s)s.s=drag.val;drag.at=h.i}return}
   if(drag.mode==='move'){
     if(h.i===drag.at&&h.d===drag.d)return;
     // notes the drag passes over come back; only the drop spot is replaced
@@ -911,7 +920,7 @@ function select(v){
   for(const d of DEF[v]){const tune=v==='kick'&&d[0]==='pitch';
     knob($('k-'+d[0]),{label:d[1],title:TIP[d[0]],min:d[2],max:d[3],def:tune?scene.kp:d[4],get:()=>P[v][d[0]],set:x=>{P[v][d[0]]=x;formula();applyParams()},
       show:x=>tune?noteName(x)+' · '+fmt(x)+' Hz':fmt(x)+(d[5]?' '+d[5]:'')})}
-  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, alt-click slides it into the next one.'
+  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, click the dot at the end of a note to slide it into the next one, or drag across several dots.'
     :`Click along the ${v} row to add a hit, click a hit to remove it. Turn a knob by dragging it up or down.`;
   formula();renderPresets();
 }
