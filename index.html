@@ -231,8 +231,8 @@ const none='- - - - - - - - - - - - - - - -';
    note (MIDI), mode, colours, sound settings and the pattern. */
 const EVERY=[
  {name:'150',about:'150 bpm techno: driving distorted kick, rolling bass, acid on top',bpm:150,swing:50,root:28,mode:'phrygian',bg:'#e8334f',ink:'#1a0508',dot:'#f4e9d0',
-  set:{kick:{pitch:52,decay:.3,drive:8,rumble:.35},bass:{cut:240,decay:.1},clap:{tone:1300,decay:.18},hat:{tone:10000,decay:.035},acid:{res:17,env:2600,decay:.18,level:.45}},
-  pat:{kick:b('x...x...x...x...'),bass:b('.xxx.xxx.xxx.xxx'),clap:b('....x.......x...'),hat:b('xxxxxxxxxxxxxxxx'),open:b('..x...x...x...x.'),acid:a('0a 0 - 0 3s 1 - 0 0a - 0 7s 4 0 1a -')}},
+  set:{kick:{pitch:52,decay:.28,drive:4,rumble:.12},bass:{cut:220,decay:.12},clap:{tone:1300,decay:.16},hat:{tone:10000,decay:.035,level:.32},open:{decay:.22,level:.3},acid:{res:11,env:1900,decay:.18,level:.4}},
+  pat:{kick:b('x...x...x...x...'),bass:b('..x...x...x...x.'),clap:b('....x.......x...'),hat:b('x.x.x.x.x.x.x.x.'),open:b('..x...x...x...x.'),acid:a('0a - - 0 - - 3s 1 - - 0 - - - - -')}},
  {name:'detroit',about:'soulful machine funk, swung hats, dorian minor',bpm:128,swing:56,root:29,mode:'dorian',bg:'#1c3fa0',ink:'#f4bfe9',dot:'#7be33a',
   set:{kick:{pitch:52,decay:.32,drive:2},bass:{cut:500},hat:{tone:10000}},
   pat:{kick:b('x...x...x...x...'),bass:b('.xx..xx..xx..xx.'),clap:b('....x.......x...'),hat:b('x.xxx.xxx.xxx.xx'),open:b('..x...x...x...x.'),acid:a(none)}},
@@ -264,8 +264,8 @@ const EVERY=[
   set:{kick:{pitch:46,decay:.45,drive:1.2,level:.7},bass:{cut:180,decay:.7},hat:{level:.25}},
   pat:{kick:b('x.......x.......'),bass:b('x.......x.......'),clap:b('................'),hat:b('..x...x...x...x.'),open:b('................'),acid:a('- - - - 4 - - - - - - 7 - - - -')}},
  {name:'slipping',about:'syncopated claps, 909 hats on every 16th, distorted c2 saw bass on the 8ths',bpm:130,swing:53,root:36,mode:'minor',bg:'#14110f',ink:'#f2ece0',dot:'#ff3fd0',
-  set:{kick:{pitch:50,decay:.34,drive:4},bass:{cut:300,decay:.12,level:.55},clap:{tone:1200,decay:.16},hat:{tone:10500,decay:.03,level:.35},open:{decay:.2,level:.3}},
-  pat:{kick:b('x...x...x...x...'),bass:b('x.x.x.x.x.x.x.x.'),clap:b('.x.x..x..x.x..x.'),hat:b('xxxxxxxxxxxxxxxx'),open:b('..x...x...x...x.'),acid:a(none)}}
+  set:{kick:{pitch:50,decay:.3,drive:3},bass:{cut:280,decay:.12,level:.5},clap:{tone:1200,decay:.14},hat:{tone:10500,decay:.03,level:.3},open:{decay:.2,level:.3}},
+  pat:{kick:b('x...x...x...x...'),bass:b('..x...x...x...xx'),clap:b('.x.x..x..x.x..x.'),hat:b('xxxxxxxxxxxxxxxx'),open:b('..x...x...x...x.'),acid:a(none)}}
 ];
 // Only these styles are on the page for now. The others stay in the file; add a name here to bring one back.
 const KEEP=['150','slipping'],ALLNAMES=EVERY.map(s=>s.name),SCENES=EVERY.filter(s=>KEEP.includes(s.name));
@@ -285,22 +285,23 @@ const EXTRA={
    Each list entry: [bars, sounds that are on, patterns that differ from the base]. */
 const MAXF=5,LENS=[1,2,4,8,16];
 const BASE={
-  '150':{kick:'x...x...x...x...',bass:'..x...x...x...x.',clap:'....x.......x...',rim:'...x......x..x..',hat:'x.x.x.x.x.x.x.x.',open:'..x...x...x...x.',ride:'x...x...x...x...',acid:'0a - 0 - 3s 1 - 0 0a - 0 - 7s 4 1a -'},
-  slipping:{kick:'x...x...x...x...',bass:'x.x.x.x.x.x.x.x.',clap:'.x....x..x....x.',rim:'...x......x.....',hat:'x.x.x.x.x.x.x.x.',open:'..x...x...x...x.',ride:'x...x...x...x...',acid:'- - - 0 - - - - - - - - - - 3 -'}};
-/* Never more than five sounds at once. The reference is the standard club grid: kick on every beat, open hat on every off-beat,
-   clap on beats 2 and 4, closed hats in 8ths with the off-beat one louder, ride on the beat with the kick for the peak. */
+  '150':{kick:'x...x...x...x...',bass:'..x...x...x...x.',clap:'....x.......x...',rim:'...x......x..x..',hat:'x.x.x.x.x.x.x.x.',open:'..x...x...x...x.',ride:'x...x...x...x...',acid:'0a - - 0 - - 3s 1 - - 0 - - - - -'},
+  slipping:{kick:'x...x...x...x...',bass:'..x...x...x...xx',clap:'.x....x..x....x.',rim:'...x......x.....',hat:'x.x.x.x.x.x.x.x.',open:'..x...x...x...x.',ride:'x...x...x...x...',acid:'- - - 0 - - - - - - - - - - 3 -'}};
+/* Less is more: never more than four sounds at once, and each has its own place.
+   kick on every beat · bass only in the gaps between kicks, so the two never fight · one top sound (closed or open hat, not both)
+   · one accent (clap) or one hook (acid line or chord), with at most six notes in the bar so the echo has room to answer. */
 const FRAMES={
   '150':[
     [8,'kick hat',null],                                                                             // intro: kick and 8th hats
-    [8,'kick bass clap open',null],                                                                  // groove: off-beat bass and open hat, clap on 2 and 4
-    [8,'hat acid',{acid:'0a - - 0 - - 3s 1 - - 0a - - 7s 4 -'}],                                     // break: the hook alone over hats
-    [16,'kick bass open ride acid',{bass:'.xxx.xxx.xxx.xxx'}],                                       // peak: rolling bass, ride on the beat, the hook
-    [8,'kick bass hat rim acid',{kick:'x...x...x...x.x.',acid:'0a - - 3 - 0 1a - 0 - 4s 3 - - 1a -'}]],   // twist: one extra kick, an answer phrase
+    [8,'kick bass open clap',null],                                                                  // groove: off-beat bass and open hat, clap on 2 and 4
+    [8,'hat acid',{acid:'0a - - 0 - - 3s 1 - - 0a - - 7s 4 -'}],                                     // break: the hook alone over hats, a little fuller
+    [16,'kick bass open acid',null],                                                                 // peak: the groove with the hook instead of the clap
+    [8,'kick bass hat acid',{kick:'x...x...x...x.x.',acid:'0a - - 3 - - 1a - 0 - - - 4s 3 - -'}]],     // twist: one extra kick, an answer phrase
   slipping:[
     [8,'kick clap',null],                                                                            // intro: the slipping clap against a plain kick
-    [8,'kick bass clap hat',null],                                                                   // groove: saw bass on the 8ths
+    [8,'kick bass clap hat',null],                                                                   // groove: saw bass in the gaps
     [8,'clap hat acid',null],                                                                        // break: chord stabs into the echo
-    [16,'kick bass clap open acid',null],                                                            // peak
+    [16,'kick bass clap acid',null],                                                                 // peak
     [8,'kick bass hat acid',{kick:'x...x...x..x..x.',acid:'- - - 0 - - 4 - - - - - - - 3 -'}]]};      // twist: the kick slips too
 EVERY.find(s=>s.name==='slipping').set.acid={type:6,...SYN[6].set};   // the hook in slipping is a dub chord
 const onSet=list=>Object.fromEntries(TABS.map(v=>[v,list.includes(v)]));
@@ -338,19 +339,21 @@ function impulse(rt,mono){const len=ac.sampleRate*rt|0,ch=mono?1:2,buf=ac.create
 function initAudio(){
   if(ac)return;
   ac=new (window.AudioContext||window.webkitAudioContext)();
-  // master: compressor then soft clip, the usual techno bus glue
-  const comp=ac.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=4;comp.attack.value=.005;comp.release.value=.12;
-  const clip=ac.createWaveShaper();clip.curve=curve(1.5);clip.oversample='2x';
-  N.master=G(1);N.out=G(.8);chain(N.master,comp,clip,N.out,ac.destination);
+  /* master: everything arrives 4 dB quieter than it used to, so the compressor only touches the loudest moments and the
+     soft clip is a safety net, not a sound. A slower attack (20 ms) lets the front of each drum through: that is the "crisp".
+     The gain after it brings the level back. */
+  const comp=ac.createDynamicsCompressor();comp.threshold.value=-9;comp.knee.value=6;comp.ratio.value=2.5;comp.attack.value=.02;comp.release.value=.16;
+  const clip=ac.createWaveShaper();clip.curve=curve(1.25);clip.oversample='2x';
+  N.master=G(.63);N.out=G(.9);chain(N.master,comp,clip,N.out,ac.destination);
   // sidechain bus: everything low ducks when the kick hits
   N.duck=G(1);N.duck.connect(N.master);
   // noise source material
   N.noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=N.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   // dotted-eighth delay: 60/bpm · 0.75 s
-  N.dly=ac.createDelay(1);N.dSend=G(1);const fb=G(.45);
-  chain(N.dSend,N.dly,F('highpass',500),G(.5),N.master);N.dly.connect(fb);fb.connect(N.dly);
+  N.dly=ac.createDelay(1);N.dSend=G(1);const fb=G(.32),fbLp=F('lowpass',3500,.5);   // each repeat is duller than the last
+  chain(N.dSend,N.dly,F('highpass',700),G(.4),N.duck);chain(N.dly,fbLp,fb,N.dly);
   // room
-  const rv=ac.createConvolver();rv.buffer=impulse(1.6);N.vSend=G(1);chain(N.vSend,rv,F('highpass',600),G(.35),N.master);
+  const rv=ac.createConvolver();rv.buffer=impulse(1.1);N.vSend=G(1);chain(N.vSend,rv,F('highpass',900),G(.26),N.master);
   // rumble: kick into a mono reverb (sub must not be stereo), steep lowpass (48 dB), distorted, lowpassed again, ducked
   const rr=ac.createConvolver();rr.buffer=impulse(1.4,1);const rs=ac.createWaveShaper();rs.curve=curve(5);
   N.rSend=G(1);N.rOut=G(0);chain(N.rSend,rr,F('lowpass',150,.54),F('lowpass',150,1.31),rs,F('lowpass',170,.54),F('lowpass',170,1.31),N.rOut,N.duck);
@@ -358,7 +361,7 @@ function initAudio(){
   N.ao=ac.createOscillator();N.ao.type='sawtooth';N.ao.frequency.value=98;
   const as=ac.createWaveShaper();as.curve=curve(2.5);
   N.f1=F('lowpass',400,11);N.f2=F('lowpass',400,.7);N.vca=G(0);N.aLv=G(.5);N.acc=0;
-  chain(N.ao,G(.6),N.f1,N.f2,F('highpass',40,.7),as,N.vca,N.aLv,N.duck);const ad=G(.35);N.aLv.connect(ad);ad.connect(N.dSend);
+  chain(N.ao,G(.6),N.f1,N.f2,F('highpass',110,.7),as,N.vca,N.aLv,N.duck);const ad=G(.24);N.aLv.connect(ad);ad.connect(N.dSend);
   N.ao.start();
   // background track: lowpass and highpass (one filter knob), then level. Not ducked by the kick, so speech stays clear
   N.tLp=F('lowpass',20000,.7);N.tHp=F('highpass',20,.7);N.tLv=G(.6);
@@ -379,7 +382,7 @@ function initAudio(){
      three pairs, a low square multiplying a high saw (200 x 7530, 510 x 8075, 730 x 10500 Hz). Denser and less tuned than the six 808 squares, closer to a 909 cymbal */
   N.metal2=G(1);for(const [lo,hi] of [[200,7530],[510,8075],[730,10500]]){const a=osc('square',lo),c=osc('sawtooth',hi),m=G(0);a.connect(m.gain);chain(c,m,G(.3),N.metal2);a.start();c.start()}
   // fills between song sections (riser, roll, crash)
-  N.fx=G(.55);N.fx.connect(N.master);
+  N.fx=G(.38);N.fx.connect(N.master);
   applyParams();
 }
 function applyParams(){
@@ -400,7 +403,7 @@ function kick(t){
   o.start(t);o.stop(t+p.decay*1.5+.1);
   const c=noiseSrc(t,.03),cg=G(0);cg.gain.setValueAtTime(.001+p.click*.9,t);cg.gain.exponentialRampToValueAtTime(.001,t+.012);   // click: 12 ms of bright noise, not distorted
   chain(c,F('highpass',2200,.7),cg,lv);
-  N.duck.gain.cancelScheduledValues(t);N.duck.gain.setTargetAtTime(.15,t,.002);N.duck.gain.setTargetAtTime(1,t+.02,.07);
+  N.duck.gain.cancelScheduledValues(t);N.duck.gain.setTargetAtTime(.25,t,.002);N.duck.gain.setTargetAtTime(1,t+.02,.055);
 }
 function bass(t){
   const p=P.bass,o=ac.createOscillator(),f=F('lowpass',p.cut,2),g=G(0);
@@ -408,8 +411,8 @@ function bass(t){
   f.frequency.setValueAtTime(p.cut*3,t);f.frequency.setTargetAtTime(p.cut,t,.03);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.003);g.gain.setTargetAtTime(0,t+.01,p.decay/3);
   // a sine one octave of weight under the saw, then gentle distortion so it holds together on small speakers
-  const sb=osc('sine',ROOT()),sh=ac.createWaveShaper();sh.curve=curve(2);chain(sb,G(.6),g);
-  chain(o,f,g,sh,G(p.level*.6),N.duck);for(const x of [o,sb]){x.start(t);x.stop(t+p.decay*2+.1)}
+  const sb=osc('sine',ROOT()),sh=ac.createWaveShaper();sh.curve=curve(1.5);chain(sb,G(.6),g);
+  chain(o,f,g,sh,F('lowpass',1800,.5),G(p.level*.6),N.duck);for(const x of [o,sb]){x.start(t);x.stop(t+p.decay*2+.1)}
 }
 function clap(t){
   // four hands about 11 ms apart, then the tail, through a 1.1 kHz bandpass (909 circuit)
@@ -426,7 +429,7 @@ const muffle=m=>{const a=F('lowpass',muffleHz(m),.6),b=F('lowpass',muffleHz(m),.
 function hat(t,p,open,vel=1){
   // six squares -> bandpass at tone and 3.44 kHz -> highpass; a closed hat chokes the open one
   const bus=G(1),hi=F('bandpass',p.tone*.835,1.2),lo=F('bandpass',3440,1.5),sum=G(1),g=G(0),lv=G(p.level*vel*(open?1.5:2.2));
-  bus.connect(hi);hi.connect(sum);bus.connect(lo);chain(lo,G(.25),sum);
+  bus.connect(hi);hi.connect(sum);bus.connect(lo);chain(lo,G(.12),sum);
   if(open){const [m0,m1]=muffle(p.muffle);chain(sum,F('highpass',Math.min(p.tone*.6,6000),.9),m0);chain(m1,g,lv,N.master)}
   else chain(sum,F('highpass',Math.min(p.tone*.75,7500),.9),g,lv,N.master);
   if(!open&&N.openG){N.openG.gain.cancelScheduledValues(t);N.openG.gain.setTargetAtTime(0,t,.0015);N.openG=null}
@@ -589,8 +592,8 @@ function frameBar(t){
   if(sub===0&&lastKick!=null&&kNow!==lastKick)crash(t,!kNow);
   lastKick=kNow;if(nx===f||f.bars<4)return;
   const kNext=hasK(nx);
-  if(!kNow&&kNext){const R=Math.min(f.bars,4);if(sub===f.bars-R)riser(t,R*barLen,1);if(last)roll(t,barLen)}
-  else if(last&&kNow&&kNext){cutK=true;riser(t+barLen/2,barLen/2,.35)}
+  if(!kNow&&kNext){const R=Math.min(f.bars,4);if(sub===f.bars-R)riser(t,R*barLen,.6)}
+  else if(last&&kNow&&kNext)cutK=true;   // just drop the last kick before a new section
 }
 // the timer lives in a worker, so the beat keeps going when the tab is in the background
 function startClock(){
@@ -953,7 +956,7 @@ $('play').onclick=toggle;
 
 /* autosave: patterns, sounds, sequence and switches stay after a reload */
 const KEY='techno-function-synth';
-function save(){if(resetting)return;try{localStorage.setItem(KEY,JSON.stringify({v:3,beats:2,scene:scene.name,loopOne,sel,scenes:SCENES.map(s=>({name:s.name,P:s.P,cur:s.cur,frames:s.frames}))}))}catch(e){}}
+function save(){if(resetting)return;try{localStorage.setItem(KEY,JSON.stringify({v:3,beats:3,scene:scene.name,loopOne,sel,scenes:SCENES.map(s=>({name:s.name,P:s.P,cur:s.cur,frames:s.frames}))}))}catch(e){}}
 function load(){
   try{
     const raw=localStorage.getItem(KEY),d=JSON.parse(raw);if(!d)return 0;
@@ -970,11 +973,13 @@ function load(){
       return byName(typeof d.scene==='string'?d.scene:ALLNAMES[d.scene||0]);
     }
     if(d.v!==3)return 0;
+    // a save from before the clean-up: its beats and sound settings are not loaded, the cleaned defaults are. It stays in a backup key
+    if(d.beats!==3){if(!localStorage.getItem(KEY+'-before-cleanup'))localStorage.setItem(KEY+'-before-cleanup',raw);return byName(d.scene)}
     loopOne=!!d.loopOne;
     const ok=f=>f&&f.pat&&f.bars>=1&&f.bars<=16&&f.bars===Math.round(f.bars)&&TABS.every(v=>Array.isArray(f.pat[v])&&f.pat[v].length===16);
     for(const x of d.scenes||[]){const s=SCENES.find(s=>s.name===x.name);if(!s)continue;
       for(const v of TABS)if(x.P&&x.P[v])Object.assign(s.P[v],x.P[v]);
-      const F=d.beats===2?(x.frames||[]).filter(ok).slice(0,MAXF):[];   // frames saved before the beats were thinned out are not loaded
+      const F=(x.frames||[]).filter(ok).slice(0,MAXF);
       if(F.length){s.frames=F.map(f=>({bars:f.bars,on:onSet(TABS.filter(v=>f.on&&f.on[v])),pat:f.pat}));s.cur=Math.min(x.cur||0,F.length-1)}}
     return byName(d.scene);
   }catch(e){return 0}
