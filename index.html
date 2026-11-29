@@ -86,12 +86,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-a
 #formula sup,#formula sub{font-size:.68em}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.8em;line-height:1.15;margin:0 2px}
 .fr span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
-#presets{display:flex;flex-direction:column;gap:6px;font-size:15px}
+#presets{display:flex;flex-direction:column;gap:2px;font-size:15px}
+.qrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+.qrow button{padding:3px 0;white-space:nowrap}
 select{font:inherit;font-style:italic;color:inherit;background:transparent;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;padding:3px 2px;cursor:pointer;opacity:.8;max-width:150px}
 select:hover,select:focus{opacity:1}
 select:focus-visible{outline:1.5px dashed var(--ink);outline-offset:3px}
 select option{font-style:normal;color:#111;background:#fff}
-#presets span{font-style:italic;opacity:.6;margin-right:-4px}
+#presets span{font-style:italic;opacity:.6;width:50px;flex:none}
 #presets .gap{width:18px}
 [hidden]{display:none!important}
 #presets .br{flex-basis:100%;height:0}
@@ -149,8 +151,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
   <div id="panel">
     <div id="who"></div>
     <div id="knobs"></div>
-    <div id="side2" style="display:flex;flex-direction:column;gap:6px;margin-left:auto"><div id="presets"></div><button id="new" title="a new random pattern for this sound, in the open frame">roll the dice</button></div>
+    <div id="side2" style="display:flex;flex-direction:column;gap:6px;margin-left:auto"><button id="new" title="a new random pattern for this sound, in the open frame">roll the dice</button></div>
   </div>
+  <div id="presets"></div>
   <p class="hint" id="hint"></p>
 
   <section id="track" aria-label="Your tracks">
@@ -295,7 +298,7 @@ const FRAMES={
     [8,'kick hat',null],                                                                             // intro: kick and 8th hats
     [8,'kick bass open clap',null],                                                                  // groove: off-beat bass and open hat, clap on 2 and 4
     [8,'hat acid',{acid:'0a - - 0 - - 3s 1 - - 0a - - 7s 4 -'}],                                     // break: the hook alone over hats, a little fuller
-    [16,'kick bass open acid',null],                                                                 // peak: the groove with the hook instead of the clap
+    [16,'kick bass open acid',{bass:'.xxx.xxx.xxx.xxx'}],                                          // peak: rolling bass under the hook, no clap
     [8,'kick bass hat acid',{kick:'x...x...x...x.x.',acid:'0a - - 3 - - 1a - 0 - - - 4s 3 - -'}]],     // twist: one extra kick, an answer phrase
   slipping:[
     [8,'kick clap',null],                                                                            // intro: the slipping clap against a plain kick
@@ -336,6 +339,19 @@ const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[
 function impulse(rt,mono){const len=ac.sampleRate*rt|0,ch=mono?1:2,buf=ac.createBuffer(ch,len,ac.sampleRate);
   for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(10,-3*i/len)}return buf}
 
+/* effects: six switches on the whole mix
+   echo: louder, longer delay · space: more reverb · pump: the kick ducks everything else much deeper · gate: synth notes chopped into 16ths
+   drive: the mix pushed into the clipper · muffle: a lowpass closes over the whole mix (switch it off for the drop) */
+const FXS=['echo','space','pump','gate','drive','muffle'],FX={};
+try{Object.assign(FX,JSON.parse(localStorage.getItem('techno-function-synth-fx'))||{})}catch(e){}
+function applyFx(){
+  if(!ac)return;const t=ac.currentTime,to=(p,v,tc)=>p.setTargetAtTime(v,t,tc||.05);
+  to(N.dRet.gain,FX.echo?.85:.4);to(N.fb.gain,FX.echo?.55:.32);
+  to(N.vRet.gain,FX.space?.75:.26);
+  if(!FX.gate){N.syn.gain.cancelScheduledValues(t);to(N.syn.gain,1,.01)}
+  to(N.drv.gain,FX.drive?3.2:1);to(N.out.gain,FX.drive?.5:.9);
+  to(N.lp.frequency,FX.muffle?420:20000,FX.muffle?.35:.12);to(N.lp.Q,FX.muffle?1:.7);
+}
 function initAudio(){
   if(ac)return;
   ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -344,16 +360,17 @@ function initAudio(){
      The gain after it brings the level back. */
   const comp=ac.createDynamicsCompressor();comp.threshold.value=-9;comp.knee.value=6;comp.ratio.value=2.5;comp.attack.value=.02;comp.release.value=.16;
   const clip=ac.createWaveShaper();clip.curve=curve(1.25);clip.oversample='2x';
-  N.master=G(.63);N.out=G(.9);chain(N.master,comp,clip,N.out,ac.destination);
+  N.master=G(.63);N.out=G(.9);N.drv=G(1);N.lp=F('lowpass',20000,.7);chain(N.master,comp,N.drv,clip,N.lp,N.out,ac.destination);   // drv and lp: the drive and muffle effects
   // sidechain bus: everything low ducks when the kick hits
   N.duck=G(1);N.duck.connect(N.master);
+  N.syn=G(1);N.syn.connect(N.duck);   // every synth note passes through here, so the gate effect can chop them
   // noise source material
   N.noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=N.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   // dotted-eighth delay: 60/bpm · 0.75 s
-  N.dly=ac.createDelay(1);N.dSend=G(1);const fb=G(.32),fbLp=F('lowpass',3500,.5);   // each repeat is duller than the last
-  chain(N.dSend,N.dly,F('highpass',700),G(.4),N.duck);chain(N.dly,fbLp,fb,N.dly);
+  N.dly=ac.createDelay(1);N.dSend=G(1);N.dRet=G(.4);const fb=N.fb=G(.32),fbLp=F('lowpass',3500,.5);   // each repeat is duller than the last
+  chain(N.dSend,N.dly,F('highpass',700),N.dRet,N.duck);chain(N.dly,fbLp,fb,N.dly);
   // room
-  const rv=ac.createConvolver();rv.buffer=impulse(1.1);N.vSend=G(1);chain(N.vSend,rv,F('highpass',900),G(.26),N.master);
+  const rv=ac.createConvolver();rv.buffer=impulse(1.1);N.vSend=G(1);N.vRet=G(.26);chain(N.vSend,rv,F('highpass',900),N.vRet,N.master);
   // rumble: kick into a mono reverb (sub must not be stereo), steep lowpass (48 dB), distorted, lowpassed again, ducked
   const rr=ac.createConvolver();rr.buffer=impulse(1.4,1);const rs=ac.createWaveShaper();rs.curve=curve(5);
   N.rSend=G(1);N.rOut=G(0);chain(N.rSend,rr,F('lowpass',150,.54),F('lowpass',150,1.31),rs,F('lowpass',170,.54),F('lowpass',170,1.31),N.rOut,N.duck);
@@ -361,7 +378,7 @@ function initAudio(){
   N.ao=ac.createOscillator();N.ao.type='sawtooth';N.ao.frequency.value=98;
   const as=ac.createWaveShaper();as.curve=curve(2.5);
   N.f1=F('lowpass',400,11);N.f2=F('lowpass',400,.7);N.vca=G(0);N.aLv=G(.5);N.acc=0;
-  chain(N.ao,G(.6),N.f1,N.f2,F('highpass',110,.7),as,N.vca,N.aLv,N.duck);const ad=G(.24);N.aLv.connect(ad);ad.connect(N.dSend);
+  chain(N.ao,G(.6),N.f1,N.f2,F('highpass',110,.7),as,N.vca,N.aLv,N.syn);const ad=G(.24);N.aLv.connect(ad);ad.connect(N.dSend);
   N.ao.start();
   // background track: lowpass and highpass (one filter knob), then level. Not ducked by the kick, so speech stays clear
   N.tLp=F('lowpass',20000,.7);N.tHp=F('highpass',20,.7);N.tLv=G(.6);
@@ -383,7 +400,7 @@ function initAudio(){
   N.metal2=G(1);for(const [lo,hi] of [[200,7530],[510,8075],[730,10500]]){const a=osc('square',lo),c=osc('sawtooth',hi),m=G(0);a.connect(m.gain);chain(c,m,G(.3),N.metal2);a.start();c.start()}
   // fills between song sections (riser, roll, crash)
   N.fx=G(.38);N.fx.connect(N.master);
-  applyParams();
+  applyParams();applyFx();
 }
 function applyParams(){
   if(!ac)return;
@@ -403,7 +420,7 @@ function kick(t){
   o.start(t);o.stop(t+p.decay*1.5+.1);
   const c=noiseSrc(t,.03),cg=G(0);cg.gain.setValueAtTime(.001+p.click*.9,t);cg.gain.exponentialRampToValueAtTime(.001,t+.012);   // click: 12 ms of bright noise, not distorted
   chain(c,F('highpass',2200,.7),cg,lv);
-  N.duck.gain.cancelScheduledValues(t);N.duck.gain.setTargetAtTime(.25,t,.002);N.duck.gain.setTargetAtTime(1,t+.02,.055);
+  N.duck.gain.cancelScheduledValues(t);N.duck.gain.setTargetAtTime(FX.pump?.03:.25,t,.002);N.duck.gain.setTargetAtTime(1,t+.02,FX.pump?.1:.055);
 }
 function bass(t){
   const p=P.bass,o=ac.createOscillator(),f=F('lowpass',p.cut,2),g=G(0);
@@ -564,7 +581,7 @@ function polyNote(t,f,acc,gate,n){
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+atk);
   if(gate){g.gain.setTargetAtTime(.8,t+atk,.08);g.gain.setTargetAtTime(0,t+gate,type===8?.012:p.decay/5)}
   else g.gain.setTargetAtTime(0,t+atk,type===1?p.decay/2:p.decay/4);
-  chain(g,lv,N.duck);
+  chain(g,lv,N.syn);
   for(const [amt,to] of [[dly,N.dSend],[rev,N.vSend],[cho,N.cho]])if(amt){const x=G(amt);lv.connect(x);x.connect(to)}
   for(const x of src){x.start(t);x.stop(end)}
 }
@@ -578,6 +595,7 @@ function fire(i,t,bar){
   if(p.ride[i]&&on.ride)ride(t);
   if(p.open[i]&&on.open)hat(t,P.open,true);
   if(on.acid)acid(i,t,sd);
+  if(FX.gate){N.syn.gain.setValueAtTime(1,t);N.syn.gain.setTargetAtTime(0,t+sd*.45,.005)}   // gate: every 16th is cut off half way
 }
 
 /* ---------- clock: schedule 100 ms ahead on the audio clock, poll every 25 ms ----------
@@ -835,7 +853,7 @@ cv.addEventListener('pointerleave',()=>{hover=null});
    scale degree (0 = root … 7 = octave), a = accent, s = slide, - = rest. */
 const SOUNDS={
   kick:{'909':{decay:.35,drive:2.5,click:.5,rumble:0},'808 boom':{decay:1.1,drive:1.2,click:.15,rumble:0},'rumble':{decay:.45,drive:4,click:.4,rumble:.6},'hard':{decay:.3,drive:9,click:.7,rumble:.3},'gabber':{decay:.5,drive:12,click:.8,rumble:0},'tick':{decay:.15,drive:1.5,click:1,rumble:0},'tune to key':()=>({pitch:scene.kp})},
-  bass:{'tight':{cut:260,decay:.1},'warm':{cut:500,decay:.2},'sub':{cut:120,decay:.4},'long':{cut:300,decay:.7}},
+  bass:{'tight':{cut:260,decay:.1},'rolling':{cut:340,decay:.07},'warm':{cut:500,decay:.2},'sub':{cut:120,decay:.4},'long':{cut:300,decay:.7}},
   clap:{'909':{tone:1100,decay:.22},'tight':{tone:1500,decay:.1},'big':{tone:950,decay:.5}},
   rim:{'808 rim':{tone:480,decay:.02},'clave':{tone:820,decay:.04},'wood':{tone:340,decay:.03},'tick':{tone:700,decay:.01}},
   ride:{'ride':{tone:7000,decay:.5},'bell':{tone:4600,decay:.8},'short':{tone:8500,decay:.2},'wash':{tone:6000,decay:1.4}},
@@ -843,29 +861,59 @@ const SOUNDS={
   open:{'short':{tone:9000,decay:.15},'808':{tone:8000,decay:.3},'long':{tone:9000,decay:.7}},
   acid:{'classic':{cut:360,res:13,env:2400,decay:.22},'squelch':{cut:250,res:20,env:4000,decay:.35},'mellow':{cut:500,res:6,env:1200,decay:.3},'screaming':{cut:700,res:24,env:5000,decay:.45},'dark':{cut:150,res:16,env:1500,decay:.15}}
 };
+/* TUNES: a tune is a synth plus a line of notes. Written for this page in the usual shapes of fast acid and trance techno:
+   3+3+2 leads, minor arpeggios (degrees 0 2 4 7), off-beat stabs, one-note rolls with an octave pop. */
 const TUNES={
-  classic:'0 - 0a 0 - 3s 4 - 0 0a - 7s 4 - 1a 0',
-  rolling:'0 0 7 0 0 0a 7 0 0 0 7s 5 0 0a 3 0',
-  squelch:'0a 0s 0 - 0a 0s 1 - 0a 0s 0 - 3a 3s 1 -',
-  hypnotic:'0a - 3 0 - 4 - 0a - 3 0 - 4 - 0a -',
-  rave:'0a 0 7 0 5s 3 0a 0 7 0 5s 3 1a 0 3 0',
-  chicago:'0 0a 0 0s 7 0 0a 3 0 0 0a 5s 3 0 1 0',
-  walking:'0 1 3 1 0 1a 3 4 3 1 0 1s 3 5 4a 3',
-  octaves:'0 7 0 7a 0 7 0 7s 0 7 0 7a 3 7 4 7s',
-  minimal:'- - 0 - - - - 4a - - 0 - - - - -'
+  'acid hook':{syn:0,n:'0a - - 0 - - 3s 1 - - 0 - - - - -'},
+  'acid roll':{syn:0,set:{cut:300,res:15,env:2800,decay:.16,level:.38},n:'0 0 7 0 0 0a 7 0 0 0 7s 5 0 0a 3 0'},
+  'squelch':{syn:0,set:{cut:250,res:20,env:4000,decay:.3},n:'0a 0s 0 - 0a 0s 1 - 0a 0s 0 - 3a 3s 1 -'},
+  'trance lead':{syn:4,n:'0a - - 0 - - 2 - 4a - - 2 - - 1 -'},
+  'arp':{syn:2,n:'0a 2 4 7 4 2 0 2 4a 7 4 2 0 4 7 4'},
+  'arp up':{syn:2,n:'0a - 2 - 4 - 7 - 0a - 2 - 4 - 6 -'},
+  'pad':{syn:4,fx:{gate:1},n:'0s 0s 0s 0 5s 5s 5s 5 3s 3s 3s 3 4s 4s 4s 4'},
+  'stabs':{syn:3,n:'- - 0 - - - 0 - - - 0 - - - 3 -'},
+  'rave':{syn:3,n:'0a - - 0 - - 0 - 3a - - 3 - 1 - -'},
+  'dub':{syn:6,n:'- - - 0 - - - - - - 0 - - - 3 -'},
+  'hoover':{syn:5,n:'0a - - - - - - - 3s 0 - - - - - -'},
+  'reese':{syn:7,n:'0s 0 - 0s 0 - 0s 0 - 0s 0 - 3s 3 1s 1'},
+  'organ':{syn:8,n:'0 - 0 - - 0 - - 0 - 0 - - 2 - -'},
+  'bell':{syn:1,n:'0 - - 4 - - 7 - - 4 - - 2 - - -'},
+  'minimal':{syn:0,n:'- - - 0 - - - - - - - - - - 3 -'}
 };
+// BEATS: rhythms for the drum rows and the bass, one click each
+const BEATS={
+  kick:{'four':'x...x...x...x...','push':'x...x...x...x.x.','double':'x...x...x..xx...','broken':'x.....x...x.....','gallop':'x..xx..xx..xx...'},
+  bass:{'offbeat':'..x...x...x...x.','rolling':'.xxx.xxx.xxx.xxx','gallop':'..xx..xx..xx..xx','pulse':'.x.x.x.x.x.x.x.x','skip':'..x..x....x..x..','push':'..x...x...x...xx'},
+  clap:{'backbeat':'....x.......x...','late':'....x.......x..x','broken':'.x....x..x....x.','every beat':'x...x...x...x...'},
+  rim:{'sparse':'...x......x.....','threes':'..x..x..x..x..x.','answer':'.......x.......x','busy':'...x..x...x..x..'},
+  hat:{'8ths':'x.x.x.x.x.x.x.x.','16ths':'xxxxxxxxxxxxxxxx','offbeat':'..x...x...x...x.','shuffle':'x.xxx.xxx.xxx.xx','gaps':'.xxx.xxx.xxx.xxx'},
+  open:{'offbeat':'..x...x...x...x.','push':'..x...x...x...xx','once':'..............x.'},
+  ride:{'beats':'x...x...x...x...','8ths':'x.x.x.x.x.x.x.x.','offbeat':'..x...x...x...x.'}
+};
+const hits=s=>[...s].map(c=>c==='x'?1:0);
+const sameTune=k=>{const t=TUNES[k],n=a(t.n);return P.acid.type===t.syn&&n.every((x,i)=>{const y=pat.acid[i];return x?y&&y.d===x.d&&!y.c:!y})};
+const sameSound=(v,k)=>{const x=SOUNDS[v][k];return typeof x!=='function'&&Object.keys(x).every(q=>P[v][q]===x[q])};
 function renderPresets(){
-  const opt=(v,t,on)=>`<option value="${v}"${on?' selected':''}>${t}</option>`;
+  const row=(name,kind,keys,on)=>keys.length?`<div class="qrow"><span>${name}</span>${keys.map(([k,t])=>`<button data-${kind}="${k}" aria-pressed="${!!on(k)}">${t}</button>`).join('')}</div>`:'';
   let h='';
-  if(sel==='acid')h+=`<select id="p-synth" aria-label="Synth">`+ORDER.map(k=>opt(k,SYNTHS[k],P.acid.type===k)).join('')+`</select>`;
-  if(sel!=='acid'||mono303(P.acid.type))h+=`<select id="p-sound" aria-label="Sound preset">`+opt('','preset',1)+Object.keys(SOUNDS[sel]).map(k=>opt(k,k)).join('')+`</select>`;
-  if(MEL(sel))h+=`<select id="p-tune" aria-label="Tune">`+opt('','tune',1)+Object.keys(TUNES).map(k=>opt(k,k)).join('')+`</select>`;
+  if(MEL(sel))h+=row('tune','tune',Object.keys(TUNES).map(k=>[k,k]),sameTune);
+  else h+=row('beat','beat',Object.keys(BEATS[sel]).map(k=>[k,k]),k=>BEATS[sel][k]===pat[sel].map(x=>x?'x':'.').join(''));
+  if(sel==='acid')h+=row('synth','synth',ORDER.map(k=>[k,SYNTHS[k]]),k=>P.acid.type===+k);
+  if(sel!=='acid'||mono303(P.acid.type))h+=row('sound','sound',Object.keys(SOUNDS[sel]).map(k=>[k,k]),k=>sameSound(sel,k));
+  h+=row('effect','fx',FXS.map(k=>[k,k]),k=>FX[k]);
   $('presets').innerHTML=h;
-  const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{if(el.value!=='')fn(el.value);el.blur()}};
-  on('p-synth',k=>{P.acid.type=+k;Object.assign(P.acid,SYN[P.acid.type].set);applyParams();if(ac)N.vca.gain.setTargetAtTime(0,ac.currentTime,.01);select('acid');preview('acid',pat.acid.findIndex(Boolean))});
-  on('p-sound',k=>{const x=SOUNDS[sel][k];Object.assign(P[sel],typeof x==='function'?x():x);select(sel);applyParams();preview(sel,pat[sel].findIndex(Boolean));if($('p-sound'))$('p-sound').value=k});
-  on('p-tune',k=>{a(TUNES[k]).forEach((n,i)=>pat.acid[i]=n)});
 }
+const setSynth=k=>{P.acid.type=+k;Object.assign(P.acid,SYN[P.acid.type].set);if(ac)N.vca.gain.setTargetAtTime(0,ac.currentTime,.01)};
+document.getElementById('presets').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;initAudio();const d=b.dataset;
+  if(d.tune){const t=TUNES[d.tune];setSynth(t.syn);Object.assign(P.acid,t.set||{});a(t.n).forEach((n,i)=>pat.acid[i]=n);FX.gate=t.fx&&t.fx.gate?1:0;applyParams();select('acid');preview('acid',pat.acid.findIndex(Boolean))}
+  else if(d.beat){hits(BEATS[sel][d.beat]).forEach((x,i)=>pat[sel][i]=x);preview(sel,0)}
+  else if(d.synth){setSynth(d.synth);applyParams();select('acid');preview('acid',pat.acid.findIndex(Boolean))}
+  else if(d.sound){const x=SOUNDS[sel][d.sound];Object.assign(P[sel],typeof x==='function'?x():x);select(sel);applyParams();preview(sel,pat[sel].findIndex(Boolean))}
+  else if(d.fx){FX[d.fx]=FX[d.fx]?0:1}
+  try{localStorage.setItem('techno-function-synth-fx',JSON.stringify(FX))}catch(e){}
+  applyFx();renderPresets();frameUI();
+};
 
 /* ---------- formula and controls ---------- */
 const fmt=v=>v>=100?Math.round(v):v>=10?v.toFixed(1):v.toFixed(2);
