@@ -12,7 +12,7 @@ Open `index.html` in a browser, or serve the folder:
 
 - Top left: play, then the two styles (150 and slipping). The other ten styles are still in the file; add a name to `KEEP` to show one.
 - Each row of the graph is one sound. Left of the row: an icon and a dot. Click the icon to see that sound's knobs, click the dot to switch the sound on or off.
-- Click a row to add a hit, click a hit to remove it, drag across to paint. On the acid row, higher up is a higher note; drag a note to move it, shift-click for louder, alt-click to slide.
+- Click a row to add a hit, click a hit to remove it, drag across to paint. On the acid row, higher up is a higher note; drag a note to move it, shift-click for louder, alt-click to slide. Drum hits drag sideways too.
 - Knobs: drag up or right to turn up (shift for small steps), scroll, or arrow keys. Double-click goes back to the starting value. Hover for what the knob does.
 - Presets sit to the right of the knobs. For acid there is also a synth (303, pluck, dub chord, rave stab, supersaw, hoover, reese, organ, FM bell) and a tune.
 - Frames (the strip at the top): up to five variations of the beat that play left to right, then start again. A frame is its own pattern, its own set of sounds that are on, and a length. Click a frame to open it, drag it to reorder, drag its right edge to set 1, 2, 4, 8 or 16 bars. `+` adds a copy of the open frame, `×` removes it. The dots on the left switch sounds on or off for the open frame only. `repeat this frame` stops it moving on. Between two different frames of 4 bars or more: a riser and snare roll before the kick returns, a crash on the drop, a crash and boom when the kick leaves, a dropped kick on the last beat otherwise.

@@ -755,14 +755,14 @@ let shownBar=-1,shownSub=-1;
 function placeSide(){for(const el of $('side').children){const [b0,b1]=BAND[el.dataset.v];el.style.top=Y((b0+b1)/2)+'px'}}
 
 /* ---------- editing on the graph ----------
-   click empty: add · click a note: remove · drag a note: move it (up/down = pitch, sideways = time)
-   drag across empty steps: paint · shift-click: accent · alt-click: slide */
+   click empty: add · click a note: remove · press anywhere on a note and drag: move it (up/down = pitch, sideways = time)
+   drag across empty steps: paint · shift-click: accent · alt-click or click the end dot: slide · drum hits drag sideways */
 let drag=null,hover=null;
-function hit(e){
+function hit(e,only){
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   const i=Math.floor((x-L)/((W-L-R)/16));if(i<0||i>15)return null;
   const n=(y-T)/(H-T-B);let v=null,best=9;
-  for(const k in BAND){if(!ON[k])continue;const [b0,b1]=BAND[k],d=n<b0?b0-n:n>b1?n-b1:0;if(d<best){best=d;v=k}}
+  for(const k in BAND){if(only?k!==only:!ON[k])continue;const [b0,b1]=BAND[k],d=n<b0?b0-n:n>b1?n-b1:0;if(d<best){best=d;v=k}}
   if(!v)return null;
   const [b0,b1]=BAND[v],d=Math.max(0,Math.min(7,Math.round((b1-n)/(b1-b0)*7)));
   return {i,v,d,fx:(x-L)/((W-L-R)/16)-i};   // fx: how far across the step, 0 to 1
@@ -784,33 +784,33 @@ cv.addEventListener('pointerdown',e=>{
     const s=pat[v][i];
     if(s&&(e.shiftKey||e.altKey)){if(e.shiftKey)s.a=!s.a;else s.s=!s.s;preview(v,i);return}
     if(s&&e.button===2){pat[v][i]=null;return}
-    // the end of a note (the last third of its step) is the handle for the line to the next note:
-    // click it to add or remove the slide, drag along to do the same to the notes that follow
-    if(s&&h.fx>TAIL){s.s=!s.s;preview(v,i);drag={mode:'slide',v,val:s.s,at:i};return}
-    if(s){const snap=pat[v].slice();snap[i]=null;drag={mode:'move',v,at:i,d:s.d,moved:false,note:s,snap};return}
+    // press anywhere on a note and drag: it moves. A click on its end (the dot) switches the slide, a click on its body removes it
+    if(s){const snap=pat[v].slice();snap[i]=null;drag={mode:'move',v,at:i,d:s.d,moved:false,note:s,snap,tail:h.fx>TAIL};return}
     pat[v][i]={d,a:e.shiftKey,s:e.altKey};preview(v,i);
     drag={mode:'paint',v,at:i};
   }else{
+    // press a hit and drag: it moves sideways. A click removes it
+    if(pat[v][i]&&e.button!==2){const snap=pat[v].slice();snap[i]=0;drag={mode:'move',v,at:i,d:0,moved:false,note:pat[v][i],snap};return}
     const val=e.button===2?0:pat[v][i]?0:1;
     pat[v][i]=val;if(val)preview(v,i);
     drag={mode:'paint',v,val,at:i};
   }
 });
 cv.addEventListener('pointermove',e=>{
-  const h=hit(e);
+  const h=hit(e,drag&&drag.v);   // while dragging, stay on the row the drag started in
   hover=drag?null:h;
-  cv.style.cursor=drag&&drag.mode==='move'?'grabbing':drag&&drag.mode==='slide'?'pointer':h&&MEL(h.v)&&pat[h.v][h.i]?(h.fx>TAIL?'pointer':'grab'):'crosshair';
+  cv.style.cursor=drag&&drag.mode==='move'?'grabbing':h&&pat[h.v][h.i]?'grab':'crosshair';
   if(!drag||!h)return;
-  if(drag.mode==='slide'){if(h.v===drag.v&&h.i!==drag.at){const s=pat[drag.v][h.i];if(s)s.s=drag.val;drag.at=h.i}return}
   if(drag.mode==='move'){
-    if(h.i===drag.at&&h.d===drag.d)return;
+    const mel=MEL(drag.v),hd=mel?h.d:0;
+    if(h.i===drag.at&&hd===drag.d)return;
     // notes the drag passes over come back; only the drop spot is replaced
-    if(h.v!==drag.v)return;
-    const note=drag.note,dd=h.d-note.d;note.d=h.d;if(note.c)note.c=note.c.map(x=>clampD(x+dd));
+    const note=drag.note;
+    if(mel){const dd=hd-note.d;note.d=hd;if(note.c)note.c=note.c.map(x=>clampD(x+dd))}
     for(let k=0;k<16;k++)pat[drag.v][k]=drag.snap[k];
     pat[drag.v][h.i]=note;
-    if(h.d!==drag.d)preview(drag.v,h.i);
-    drag.at=h.i;drag.d=h.d;drag.moved=true;
+    if(hd!==drag.d)preview(drag.v,h.i);
+    drag.at=h.i;drag.d=hd;drag.moved=true;
   }else if(MEL(drag.v)){
     if(h.v!==drag.v)return;
     const s=pat[drag.v][h.i];
@@ -821,7 +821,7 @@ cv.addEventListener('pointermove',e=>{
     pat[drag.v][h.i]=drag.val;drag.at=h.i;
   }
 });
-const endDrag=()=>{if(drag&&drag.mode==='move'&&!drag.moved)pat[drag.v][drag.at]=null;drag=null;frameUI()};
+const endDrag=()=>{if(drag&&drag.mode==='move'&&!drag.moved){if(drag.tail){drag.note.s=!drag.note.s;preview(drag.v,drag.at)}else pat[drag.v][drag.at]=MEL(drag.v)?null:0}drag=null;frameUI()};
 cv.addEventListener('pointerup',endDrag);
 cv.addEventListener('pointercancel',()=>{drag=null});
 cv.addEventListener('pointerleave',()=>{hover=null});
@@ -923,7 +923,7 @@ function select(v){
   for(const d of DEF[v]){const tune=v==='kick'&&d[0]==='pitch';
     knob($('k-'+d[0]),{label:d[1],title:TIP[d[0]],min:d[2],max:d[3],def:tune?scene.kp:d[4],get:()=>P[v][d[0]],set:x=>{P[v][d[0]]=x;formula();applyParams()},
       show:x=>tune?noteName(x)+' · '+fmt(x)+' Hz':fmt(x)+(d[5]?' '+d[5]:'')})}
-  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, click the dot at the end of a note to slide it into the next one, or drag across several dots.'
+  $('hint').textContent=MEL(v)?'Click the acid row to add a note: higher up is a higher note. Click a note to remove it, drag it to move it. Shift-click makes a note louder, click the dot at the end of a note to slide it into the next one.'
     :`Click along the ${v} row to add a hit, click a hit to remove it. Turn a knob by dragging it up or down.`;
   formula();renderPresets();
 }
