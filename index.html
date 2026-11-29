@@ -417,7 +417,7 @@ function bass(t){
 function clap(t){
   // four hands at uneven gaps (even gaps ring like a tube), then the tail. Three layers of one noise:
   // a wide band at the tone for the body, everything above 2x the tone for the crack, a little at 0.45x for weight
-  const p=P.clap,s=noiseSrc(t,p.decay+.3),g=G(0),lv=G(p.level*1.75);
+  const p=P.clap,s=noiseSrc(t,p.decay+.3),g=G(0),lv=G(p.level*1.5);
   g.gain.setValueAtTime(0,t);
   [0,.008,.019,.031].forEach((d,k)=>{g.gain.setValueAtTime(k<3?1:.9,t+d);g.gain.linearRampToValueAtTime(.03,t+d+.005)});   // each hand is a 5 ms spike
   g.gain.setValueAtTime(.7,t+.037);g.gain.setTargetAtTime(0,t+.037,p.decay/10);                                         // short tail
